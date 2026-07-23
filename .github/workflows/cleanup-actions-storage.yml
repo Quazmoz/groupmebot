@@ -1,6 +1,9 @@
 name: Cleanup Actions Storage
 
 on:
+  push:
+    paths:
+      - .github/workflows/cleanup-actions-storage.yml
   workflow_dispatch:
 
 permissions:
