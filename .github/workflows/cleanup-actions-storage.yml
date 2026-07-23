@@ -1,0 +1,44 @@
+name: Cleanup Actions Storage
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  delete-artifacts:
+    name: Delete retained artifacts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete all workflow artifacts in this repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          artifact_ids="$({
+            gh api --paginate \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              "repos/${GH_REPO}/actions/artifacts?per_page=100" \
+              --jq '.artifacts[].id'
+          } || true)"
+
+          if [[ -z "${artifact_ids}" ]]; then
+            echo "No retained workflow artifacts found."
+            exit 0
+          fi
+
+          deleted=0
+          while IFS= read -r artifact_id; do
+            [[ -z "${artifact_id}" ]] && continue
+            gh api --method DELETE \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              "repos/${GH_REPO}/actions/artifacts/${artifact_id}"
+            deleted=$((deleted + 1))
+          done <<< "${artifact_ids}"
+
+          echo "Deleted ${deleted} workflow artifact(s)."
